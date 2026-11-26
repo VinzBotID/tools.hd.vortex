@@ -1,6 +1,6 @@
 // Vercel Serverless Function: /api/hd
 //  GET  /api/hd?image=<url>   -> panggil API HD
-//  POST /api/hd (body = file gambar mentah) -> titip ke tmpfiles.org, lalu panggil API HD
+//  POST /api/hd (body = file gambar mentah) -> titip ke uguu.se, lalu panggil API HD
 const API = 'https://api.nexadev.my.id/tools/hd/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0';
 const MAX = 4 * 1024 * 1024; // batas body Vercel ~4,5 MB
@@ -30,28 +30,14 @@ module.exports = async (req, res) => {
       if (!type.startsWith('image/')) return send(res, 400, { status: false, message: 'File harus berupa gambar.' });
 
       const ext = type.split('/')[1].replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '') || 'jpg';
-
-      // ===== Upload ke tmpfiles.org =====
       const fd = new FormData();
-      fd.append('file', new Blob([buf], { type }), 'foto.' + ext);
+      fd.append('files[]', new Blob([buf], { type }), 'foto.' + ext);
 
-      const up = await fetch('https://tmpfiles.org/api/v1/upload', {
-        method: 'POST',
-        body: fd,
-        headers: { 'User-Agent': UA }
-      });
+      const up = await fetch('https://uguu.se/upload', { method: 'POST', body: fd, headers: { 'User-Agent': UA } });
       const text = (await up.text()).trim();
-
-      let jsonUp;
-      try { jsonUp = JSON.parse(text); } catch (e) { /* bukan JSON */ }
-
-      // tmpfiles balikin JSON: { status: "success", data: { url: "http://tmpfiles.org/..." } }
-      if (jsonUp && jsonUp.status === 'success' && jsonUp.data && jsonUp.data.url) {
-        // Ubah ke link direct download dengan menambahkan /dl/ di path
-        imageUrl = jsonUp.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
-      } else {
-        return send(res, 502, { status: false, message: 'tmpfiles.org menolak file: ' + text.slice(0, 150) });
-      }
+      try { imageUrl = JSON.parse(text).files[0].url; }
+      catch (e) { if (/^https?:\/\/\S+$/.test(text)) imageUrl = text; }
+      if (!imageUrl) return send(res, 502, { status: false, message: 'uguu.se menolak file: ' + text.slice(0, 150) });
     }
 
     if (!/^https?:\/\//i.test(imageUrl)) return send(res, 400, { status: false, message: 'Link gambar tidak valid.' });
