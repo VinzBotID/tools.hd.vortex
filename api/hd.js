@@ -1,6 +1,6 @@
 // Vercel Serverless Function: /api/hd
 //  GET  /api/hd?image=<url>   -> panggil API HD
-//  POST /api/hd (body = file gambar mentah) -> titip ke catbox.moe, lalu panggil API HD
+//  POST /api/hd (body = file gambar mentah) -> titip ke litterbox, lalu panggil API HD
 const API = 'https://api.nexadev.my.id/tools/hd/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0';
 const MAX = 4 * 1024 * 1024; // batas body Vercel ~4,5 MB
@@ -31,27 +31,25 @@ module.exports = async (req, res) => {
 
       const ext = type.split('/')[1].replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '') || 'jpg';
 
-      // ===== Upload ke Catbox =====
+      // ===== Upload ke Litterbox (sementara, aman dari blokir Catbox permanen) =====
       const fd = new FormData();
       fd.append('reqtype', 'fileupload');
+      fd.append('time', '1h'); // simpan 1 jam, cukup untuk diproses API HD
       fd.append('fileToUpload', new Blob([buf], { type }), 'foto.' + ext);
 
-      const up = await fetch('https://catbox.moe/user/api.php', {
+      const up = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
         method: 'POST',
         body: fd,
         headers: { 'User-Agent': UA }
       });
       const text = (await up.text()).trim();
 
-      // Catbox balikin plain text URL (mis. https://files.catbox.moe/xxxx.jpg)
+      // Litterbox balikin plain text URL (mis. https://litter.catbox.moe/xxxx.jpg)
       if (/^https?:\/\/\S+$/.test(text)) {
         imageUrl = text;
-      } else if (/^</.test(text)) {
-        // kadang Catbox balikin HTML error
-        const m = text.match(/https?:\/\/[^\s"'<>]+/);
-        if (m) imageUrl = m[0];
+      } else {
+        return send(res, 502, { status: false, message: 'Litterbox menolak file: ' + text.slice(0, 150) });
       }
-      if (!imageUrl) return send(res, 502, { status: false, message: 'catbox.moe menolak file: ' + text.slice(0, 150) });
     }
 
     if (!/^https?:\/\//i.test(imageUrl)) return send(res, 400, { status: false, message: 'Link gambar tidak valid.' });
