@@ -333,18 +333,19 @@ input, textarea, select{ font-size:16px; }
 
   $("cmp").oninput = (e) => move(e.target.value);
 
-  $("dl").onclick = async () => {
-    try {
-      const blob = await (await fetch(resultUrl)).blob();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "HD-Tools.jpg";
-      a.click();
-      URL.revokeObjectURL(a.href);
-    } catch (e) {
-      window.open(resultUrl, "_blank", "noopener");
-    }
+  /* ===== TOMBOL UNDUH: LANGSUNG DOWNLOAD VIA PROXY /api/dl ===== */
+  $("dl").onclick = () => {
+    if (!resultUrl) return setStatus("Belum ada hasil untuk diunduh.", "err");
+    const a = document.createElement("a");
+    a.href = "/api/dl?url=" + encodeURIComponent(resultUrl);
+    a.download = "HD-Tools.jpg";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setStatus("Mengunduh hasil HD…");
   };
+
   $("copy").onclick = async () => {
     try { await navigator.clipboard.writeText(resultUrl); setStatus("Link hasil disalin."); }
     catch (e) { setStatus("Gagal menyalin. Gunakan tombol Buka.", "err"); }
