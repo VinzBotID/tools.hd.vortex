@@ -167,24 +167,32 @@
     statusEl.className = type || "";
   }
 
+  // Baca respons dengan aman: kosong / bukan JSON → pesan jelas
+  async function readJson(r) {
+    const text = await r.text();
+    if (!text) throw new Error("Server tidak mengirim respons (HTTP " + r.status + "). Cek proxy.php atau batas waktu server.");
+    let data;
+    try { data = JSON.parse(text); }
+    catch (e) { throw new Error("Respons bukan JSON (HTTP " + r.status + "): " + text.replace(/<[^>]*>/g, " ").trim().slice(0, 120)); }
+    if (data && data.status === false && data.message) throw new Error(data.message);
+    return data;
+  }
+
   async function callApi(imageUrl) {
     const target = API + "?image=" + encodeURIComponent(imageUrl);
     // 1) coba langsung dari browser
     try {
-      const r = await fetch(target);
-      return await r.json();
+      return await readJson(await fetch(target));
     } catch (e) {
       // 2) kena CORS / jaringan → lewat proxy.php (butuh hosting PHP)
-      const r = await fetch(PROXY + "?image=" + encodeURIComponent(imageUrl));
-      return await r.json();
+      return await readJson(await fetch(PROXY + "?image=" + encodeURIComponent(imageUrl)));
     }
   }
 
   async function uploadAndProcess(file) {
     const fd = new FormData();
     fd.append("file", file);
-    const r = await fetch(PROXY, { method: "POST", body: fd });
-    return await r.json();
+    return await readJson(await fetch(PROXY, { method: "POST", body: fd }));
   }
 
   function show(original, upscaled) {
