@@ -156,7 +156,7 @@
 <script>
   // ====== Pengaturan ======
   const API = "https://api.nexadev.my.id/tools/hd/";
-  const PROXY = "proxy.php";   // dipakai untuk unggah file & fallback jika kena CORS
+  const PROXY = "/api/hd";   // fungsi serverless Vercel (unggah file & fallback CORS)
 
   const $ = (id) => document.getElementById(id);
   const statusEl = $("status"), goBtn = $("go");
@@ -170,7 +170,7 @@
   // Baca respons dengan aman: kosong / bukan JSON → pesan jelas
   async function readJson(r) {
     const text = await r.text();
-    if (!text) throw new Error("Server tidak mengirim respons (HTTP " + r.status + "). Cek proxy.php atau batas waktu server.");
+    if (!text) throw new Error("Server tidak mengirim respons (HTTP " + r.status + "). Cek fungsi /api/hd atau batas waktu server.");
     let data;
     try { data = JSON.parse(text); }
     catch (e) { throw new Error("Respons bukan JSON (HTTP " + r.status + "): " + text.replace(/<[^>]*>/g, " ").trim().slice(0, 120)); }
@@ -184,15 +184,33 @@
     try {
       return await readJson(await fetch(target));
     } catch (e) {
-      // 2) kena CORS / jaringan → lewat proxy.php (butuh hosting PHP)
+      // 2) kena CORS / jaringan → lewat fungsi /api/hd di Vercel
       return await readJson(await fetch(PROXY + "?image=" + encodeURIComponent(imageUrl)));
     }
   }
 
+  // Perkecil gambar bila >4 MB (batas upload Vercel ~4,5 MB)
+  async function shrink(file) {
+    const LIMIT = 4 * 1024 * 1024;
+    if (file.size <= LIMIT) return file;
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+    if (!blob || blob.size > LIMIT) throw new Error("Foto terlalu besar. Pilih foto yang lebih kecil.");
+    return blob;
+  }
+
   async function uploadAndProcess(file) {
-    const fd = new FormData();
-    fd.append("file", file);
-    return await readJson(await fetch(PROXY, { method: "POST", body: fd }));
+    const body = await shrink(file);
+    return await readJson(await fetch(PROXY, {
+      method: "POST",
+      headers: { "Content-Type": body.type || "image/jpeg" },
+      body
+    }));
   }
 
   function show(original, upscaled) {
