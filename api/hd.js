@@ -1,6 +1,6 @@
 // Vercel Serverless Function: /api/hd
 //  GET  /api/hd?image=<url>   -> panggil API HD
-//  POST /api/hd (body = file gambar mentah) -> titip ke uguu.se, lalu panggil API HD
+//  POST /api/hd (body = file gambar mentah) -> titip ke catbox.moe, lalu panggil API HD
 const API = 'https://api.nexadev.my.id/tools/hd/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0';
 const MAX = 4 * 1024 * 1024; // batas body Vercel ~4,5 MB
@@ -30,14 +30,28 @@ module.exports = async (req, res) => {
       if (!type.startsWith('image/')) return send(res, 400, { status: false, message: 'File harus berupa gambar.' });
 
       const ext = type.split('/')[1].replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '') || 'jpg';
-      const fd = new FormData();
-      fd.append('files[]', new Blob([buf], { type }), 'foto.' + ext);
 
-      const up = await fetch('https://uguu.se/upload', { method: 'POST', body: fd, headers: { 'User-Agent': UA } });
+      // ===== Upload ke Catbox =====
+      const fd = new FormData();
+      fd.append('reqtype', 'fileupload');
+      fd.append('fileToUpload', new Blob([buf], { type }), 'foto.' + ext);
+
+      const up = await fetch('https://catbox.moe/user/api.php', {
+        method: 'POST',
+        body: fd,
+        headers: { 'User-Agent': UA }
+      });
       const text = (await up.text()).trim();
-      try { imageUrl = JSON.parse(text).files[0].url; }
-      catch (e) { if (/^https?:\/\/\S+$/.test(text)) imageUrl = text; }
-      if (!imageUrl) return send(res, 502, { status: false, message: 'uguu.se menolak file: ' + text.slice(0, 150) });
+
+      // Catbox balikin plain text URL (mis. https://files.catbox.moe/xxxx.jpg)
+      if (/^https?:\/\/\S+$/.test(text)) {
+        imageUrl = text;
+      } else if (/^</.test(text)) {
+        // kadang Catbox balikin HTML error
+        const m = text.match(/https?:\/\/[^\s"'<>]+/);
+        if (m) imageUrl = m[0];
+      }
+      if (!imageUrl) return send(res, 502, { status: false, message: 'catbox.moe menolak file: ' + text.slice(0, 150) });
     }
 
     if (!/^https?:\/\//i.test(imageUrl)) return send(res, 400, { status: false, message: 'Link gambar tidak valid.' });
