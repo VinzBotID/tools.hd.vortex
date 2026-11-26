@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jernihkan – HD Gambar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef1f4;
+    --paper: #ffffff;
+    --ink: #14202b;
+    --muted: #66737f;
+    --line: #d5dce2;
+    --accent: #2f5bff;
+    --accent-ink: #ffffff;
+    --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10161c;
+      --paper: #18212a;
+      --ink: #e8edf1;
+      --muted: #8c99a5;
+      --line: #2a3541;
+      --accent: #6d8bff;
+      --accent-ink: #0b1220;
+      --err: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 {
+    font-size: clamp(2.6rem, 9vw, 5rem);
+    line-height: .95;
+    letter-spacing: -.04em;
+    font-weight: 900;
+    margin: 0 0 14px;
+  }
+  .lead { color: var(--muted); max-width: 46ch; margin: 0 0 32px; font-size: 1.05rem; }
+
+  .panel {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  input[type=url] {
+    flex: 1 1 280px;
+    font: inherit;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+  }
+  input[type=url]:focus-visible, button:focus-visible, .file:focus-within, #cmp:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button, .file {
+    font: inherit;
+    font-weight: 700;
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+  }
+  button.ghost, .file {
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  button:disabled { opacity: .5; cursor: progress; }
+  .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .file { position: relative; display: inline-block; }
+  .hint { color: var(--muted); font-size: .88rem; margin: 12px 0 0; }
+
+  #status { margin: 18px 0 0; min-height: 1.5em; }
+  #status.err { color: var(--err); }
+  #status.busy::before {
+    content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px;
+    border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+    vertical-align: -2px; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #result { display: none; margin-top: 28px; }
+  .cmp {
+    position: relative; overflow: hidden; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--paper); user-select: none; touch-action: pan-y;
+  }
+  .cmp img { display: block; width: 100%; height: auto; }
+  .cmp .after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; clip-path: inset(0 0 0 50%); }
+  .cmp .bar {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px;
+    background: var(--accent-ink); box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none;
+  }
+  .cmp .tag {
+    position: absolute; top: 12px; padding: 4px 10px; border-radius: 6px; font-size: .8rem; font-weight: 700;
+    background: rgba(20,32,43,.78); color: #fff; pointer-events: none;
+  }
+  .cmp .tag.l { left: 12px; } .cmp .tag.r { right: 12px; background: var(--accent); color: var(--accent-ink); }
+  #cmp { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  a.link { color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { #status.busy::before { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Jernihkan<br>fotomu.</h1>
+  <p class="lead">Tempel link gambar atau unggah file, lalu geser untuk membandingkan hasil sebelum dan sesudah HD.</p>
+
+  <div class="panel">
+    <div class="row">
+      <input id="url" type="url" placeholder="https://contoh.com/foto.jpg" aria-label="Link gambar">
+      <button id="go">HD-kan gambar</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="file">Atau unggah dari perangkat<input id="file" type="file" accept="image/*"></label>
+    </div>
+    <p class="hint">Link harus langsung menuju file gambar (.jpg, .png, dst) dan bisa dibuka publik.</p>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section id="result">
+    <div class="cmp" id="box">
+      <img id="before" alt="Gambar asli" crossorigin="anonymous">
+      <img id="after" class="after" alt="Gambar hasil HD">
+      <span class="tag l">Asli</span><span class="tag r">HD</span>
+      <div class="bar" id="bar"></div>
+      <input id="cmp" type="range" min="0" max="100" value="50" aria-label="Geser untuk membandingkan asli dan HD">
+    </div>
+    <div class="actions">
+      <button id="dl">Unduh hasil HD</button>
+      <button id="copy" class="ghost">Salin link hasil</button>
+      <a id="open" class="link" target="_blank" rel="noopener" style="align-self:center">Buka di tab baru</a>
+    </div>
+  </section>
+</main>
+
+<script>
+  // ====== Pengaturan ======
+  const API = "https://api.nexadev.my.id/tools/hd/";
+  const PROXY = "proxy.php";   // dipakai untuk unggah file & fallback jika kena CORS
+
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $("status"), goBtn = $("go");
+  let resultUrl = "";
+
+  function setStatus(msg, type) {
+    statusEl.textContent = msg || "";
+    statusEl.className = type || "";
+  }
+
+  async function callApi(imageUrl) {
+    const target = API + "?image=" + encodeURIComponent(imageUrl);
+    // 1) coba langsung dari browser
+    try {
+      const r = await fetch(target);
+      return await r.json();
+    } catch (e) {
+      // 2) kena CORS / jaringan → lewat proxy.php (butuh hosting PHP)
+      const r = await fetch(PROXY + "?image=" + encodeURIComponent(imageUrl));
+      return await r.json();
+    }
+  }
+
+  async function uploadAndProcess(file) {
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch(PROXY, { method: "POST", body: fd });
+    return await r.json();
+  }
+
+  function show(original, upscaled) {
+    resultUrl = upscaled;
+    $("before").src = original;
+    $("after").src = upscaled;
+    $("open").href = upscaled;
+    $("cmp").value = 50; move(50);
+    $("result").style.display = "block";
+    $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function handle(data, original) {
+    const out = data && data.result && data.result.image_upscaled;
+    if (!data || !data.status || !out) throw new Error("API tidak mengembalikan gambar. Coba link lain.");
+    show(original, out);
+    setStatus("Selesai. Geser garis untuk membandingkan.");
+  }
+
+  async function run(fn, original) {
+    goBtn.disabled = true;
+    $("result").style.display = "none";
+    setStatus("Memproses gambar, biasanya 5–30 detik…", "busy");
+    try {
+      handle(await fn(), original);
+    } catch (e) {
+      setStatus(e.message || "Gagal memproses. Periksa link atau coba lagi.", "err");
+    } finally {
+      goBtn.disabled = false;
+    }
+  }
+
+  goBtn.onclick = () => {
+    const u = $("url").value.trim();
+    if (!/^https?:\/\//i.test(u)) return setStatus("Masukkan link gambar yang diawali http:// atau https://", "err");
+    run(() => callApi(u), u);
+  };
+  $("url").addEventListener("keydown", (e) => { if (e.key === "Enter") goBtn.click(); });
+
+  $("file").onchange = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const preview = URL.createObjectURL(f);
+    run(() => uploadAndProcess(f), preview);
+  };
+
+  // slider before/after
+  function move(v) {
+    $("after").style.clipPath = "inset(0 0 0 " + v + "%)";
+    $("bar").style.left = v + "%";
+  }
+  $("cmp").oninput = (e) => move(e.target.value);
+
+  // unduh
+  $("dl").onclick = async () => {
+    try {
+      const blob = await (await fetch(resultUrl)).blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "gambar-hd.jpg";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      window.open(resultUrl, "_blank", "noopener"); // fallback bila diblokir CORS
+    }
+  };
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(resultUrl); setStatus("Link hasil disalin."); }
+    catch (e) { setStatus("Gagal menyalin. Gunakan 'Buka di tab baru'.", "err"); }
+  };
+</script>
+</body>
+</html>
